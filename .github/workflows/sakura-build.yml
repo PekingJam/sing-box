@@ -33,9 +33,16 @@ jobs:
       - name: Calculate version
         id: version
         run: |
-          TAG=$(git tag --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+-alpha\.[0-9]+$' | head -1)
+          # 用"最近可达标签"而不是"仓库里最高的 alpha 标签"：fork 不会自动同步上游新标签，
+          # 按最高标签算会把新代码标成旧版本（实测把 alpha.16 的代码标成了 alpha.13）。
+          TAG=$(git describe --tags --abbrev=0 2>/dev/null || true)
+          case "$TAG" in
+            v[0-9]*) ;;
+            *) TAG=$(git tag --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+(-alpha\.[0-9]+)?$' | head -1) ;;
+          esac
           [ -n "$TAG" ] || TAG=$(git describe --tags --always)
-          echo "version=${TAG}+$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG}+$(git rev-parse --short=8 HEAD)" >> "$GITHUB_OUTPUT"
+          echo "resolved version=${TAG}+$(git rev-parse --short=8 HEAD)"
 
   build:
     name: Build ${{ matrix.platform }}
